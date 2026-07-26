@@ -12,7 +12,8 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+for _p in (ROOT, ROOT / "experiments", ROOT / "src", ROOT / "src" / "hedgers"):
+    sys.path.insert(0, str(_p))
 
 from walk_forward_backtest import make_windows
 

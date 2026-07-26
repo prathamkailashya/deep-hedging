@@ -1,0 +1,287 @@
+{
+ "project": "Deep hedging out of distribution: training-support coverage, an inert Wasserstein penalty, and regime-adaptive gating",
+ "manuscript": "paper/icaif2026.tex",
+ "verification": "python analysis/verify_paper_numbers.py  \u2014 recomputes every number in the manuscript from the artefacts listed below; exits non-zero on any mismatch",
+ "device_notes": "Scripts auto-detect the device (CUDA > MPS > CPU). W-DRO-T needs a double backward through attention; use CUDA (Colab) for speed. MPS ~18 min/market-seed for W-DRO-T; CUDA ~2-3 min. MPS is not bit-deterministic at a fixed seed (~15% drift on RSE crisis cells).",
+ "conventions": {
+  "dispersion": "every 'x +- s' in the manuscript is a cross-seed mean with a POPULATION s.d. (ddof=0)",
+  "P": "P(improve) = Pr[dCVaR < 0] under the paired circular moving-block bootstrap (B=5000, L=max(2, round(n^(1/3))), draws pooled across seeds)",
+  "costs": "CVaR95 always includes the transaction-cost term; c = 3 bps (SPY), 18 bps (NIFTY-50)"
+ },
+ "models": {
+  "LSTM": "src/models/kozyra_models.py :: HedgingLSTM \u2014 two-stage CVaR->entropic curriculum (baseline)",
+  "3SCH": "src/hedgers/three_stage.py :: ThreeStageTrainer \u2014 continuous CVaR->entropic homotopy",
+  "RSE": "src/hedgers/rse.py :: RegimeSwitchingEnsemble \u2014 regime-gated ensemble of three frozen experts",
+  "WDROT": "src/hedgers/w_dro_t.py :: WDROTransformerHedger \u2014 causal transformer with the Blanchet-Murthy dual penalty",
+  "BS": "experiments/wf_classical_baseline.py \u2014 Black-Scholes delta recomputed each step from trailing realised volatility (classical control)",
+  "BS_band": "BS control held inside a Whalley-Wilmott no-trade band; K selected on the TRAINING window only",
+  "WDROT_adapt": "src/hedgers/w_dro_t_adaptive.py \u2014 volatility-conditioned Wasserstein radius (control for the inertness finding)",
+  "RSE_fric": "src/hedgers/rse_improved.py :: RSETrainerFrictionAware \u2014 trained under inflated deployment friction (research variant)",
+  "RSE_rich": "src/hedgers/rse_improved.py :: RegimeSwitchingEnsembleRich \u2014 9-d regime features (research variant)"
+ },
+ "experiments": [
+  {
+   "id": "E1_indist_10seed",
+   "purpose": "In-distribution Heston benchmark, 10 seeds \u2014 manuscript Table 1, no-cost column",
+   "script": "experiments/in_distribution_benchmark.py",
+   "command": "python experiments/in_distribution_benchmark.py --all --r 0",
+   "seeds": "in_distribution_10seed",
+   "outputs": [
+    "results/in_distribution/results_full_20260713_200631.json",
+    "results/in_distribution/statistical_analysis.json"
+   ],
+   "notes": "--r 0 reproduces the reported Table 1 exactly (the working-tree default is 0.05)."
+  },
+  {
+   "id": "E2_tc_10seed",
+   "purpose": "10-seed rerun charging the cost term in evaluation \u2014 Table 1, cost-inclusive and turnover columns",
+   "script": "experiments/full_tc_validation.py",
+   "command": "python experiments/full_tc_validation.py",
+   "seeds": "in_distribution_10seed",
+   "outputs": [
+    "results/in_distribution/full_tc_validation_results.json"
+   ]
+  },
+  {
+   "id": "E3_indist_bs_control",
+   "purpose": "BS-Delta control on the exact E2 test sets \u2014 Table 1 control row",
+   "script": "experiments/indist_bs_control.py",
+   "command": "python experiments/indist_bs_control.py",
+   "seeds": "in_distribution_10seed (test sets only; the policy is deterministic)",
+   "outputs": [
+    "results/in_distribution/indist_bs_control.json"
+   ]
+  },
+  {
+   "id": "E4_ood_battery",
+   "purpose": "Causal out-of-distribution battery on raw OHLCV, 5 seeds, per-window PnL retained \u2014 Table 2",
+   "script": "experiments/walk_forward_backtest.py",
+   "command": "python experiments/walk_forward_backtest.py --seeds 42,142,242,342,442",
+   "seeds": "ood_battery_5seed",
+   "outputs": [
+    "results/ood/walk_forward_ci_results.json"
+   ],
+   "depends_on": [
+    "network: yfinance"
+   ]
+  },
+  {
+   "id": "E5_ood_bootstrap",
+   "purpose": "Paired moving-block-bootstrap CVaR95 intervals against the LSTM baseline \u2014 Figure 3, Section 5.5",
+   "script": "analysis/walk_forward_bootstrap.py",
+   "command": "python analysis/walk_forward_bootstrap.py",
+   "seeds": "analysis_rng: block_bootstrap",
+   "outputs": [
+    "results/ood/walk_forward_ci_bootstrap.json"
+   ],
+   "depends_on": [
+    "E4_ood_battery"
+   ]
+  },
+  {
+   "id": "E6_classical_control",
+   "purpose": "Recalibrating BS-Delta control (+ train-selected Whalley-Wilmott band) under the identical protocol \u2014 Table 2 control column",
+   "script": "experiments/wf_classical_baseline.py",
+   "command": "python experiments/wf_classical_baseline.py --seeds 42,142,242,342,442 && python analysis/walk_forward_bootstrap.py --results results/ood/wf_with_classical.json --ref BS --models BS,BS_band,LSTM,3SCH,RSE,WDROT --out results/ood/wf_classical_bootstrap.json",
+   "seeds": "deterministic policy; stored under every battery seed so the bootstrap stays paired",
+   "outputs": [
+    "results/ood/wf_classical_results.json",
+    "results/ood/wf_with_classical.json",
+    "results/ood/wf_classical_bootstrap.json"
+   ],
+   "notes": "Band strength K is selected on the training window alone: it returns K=0 on SPY and K=1.3 on NIFTY."
+  },
+  {
+   "id": "E7_coverage_sim2real",
+   "purpose": "Training-regime coverage: retrain on Heston with per-path sigma ~ U[15%,80%], deploy frozen on identical real windows \u2014 Table 3",
+   "script": "experiments/wf_sim2real.py",
+   "command": "python experiments/wf_sim2real.py --regime spanning --seeds 42,142,242",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/coverage/wf_sim2real_results.json"
+   ],
+   "notes": "Simulated features are built in the REAL walk-forward layout (see the feature-contract docstring); never mix with the native simulator layout."
+  },
+  {
+   "id": "E7b_coverage_dose_response",
+   "purpose": "CAUSAL. Holds the simulator, architecture, budget and seeds fixed and moves only the training volatility support, sigma ~ U[0.15, sigma_max], over a six-point ladder. Establishes that regime coverage is NOT the lever: deployment risk is minimised at sigma_max = 0.20-0.30 and rises monotonically thereafter, costing 29-105% at sigma_max = 1.10. Manuscript Section 5.3, Figure 2.",
+   "script": "experiments/coverage_dose_response.sh",
+   "command": "bash experiments/coverage_dose_response.sh",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/coverage/coverage_dose_response.json",
+    "results/coverage/coverage_curve.json"
+   ],
+   "notes": "Pre-registered prediction is stated in the script header; the observed dose-response contradicts it, which is the finding. Analyse with analysis/coverage_curve.py --figure."
+  },
+  {
+   "id": "E7c_sample_size_ladder",
+   "purpose": "Control for the second thing that changes between the real and simulated arms. Holds the support narrow (sigma_max = 0.20) and moves only the path count 750 -> 40,000. Deployment risk moves a few per cent in mixed directions, so training-set size is not the lever either.",
+   "script": "experiments/sample_size_ladder.sh",
+   "command": "bash experiments/sample_size_ladder.sh",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/coverage/coverage_dose_response.json (keys *_hi0.2_n*)"
+   ]
+  },
+  {
+   "id": "A1_support_distance",
+   "purpose": "NEGATIVE, not in the manuscript. Tests whether a single scalar -- the fraction of deployment decision times whose trailing volatility exceeds the training maximum -- predicts degradation across all (training measure, cell, architecture) triples. It does not (R^2 = 0.005, n = 56); the statistic saturates at zero for wide supports. Kept for transparency: the controlled ladders above are the experiment that replaced it.",
+   "script": "analysis/support_distance.py",
+   "command": "python analysis/support_distance.py",
+   "seeds": "n/a (reads result JSONs)",
+   "outputs": [
+    "results/support/support_distance.json"
+   ]
+  },
+  {
+   "id": "E7d_mechanism_ladder",
+   "purpose": "CAUSAL, the paper's mechanism experiment. Training measures built from the calm window's OWN returns: real windows at stride 1 and 30, and circular block-bootstrap resamples with block length B in {1,5,10} (40,000 independent paths, volatility and kurtosis preserved, clustering swept from destroyed to real). Establishes that deployment risk falls with the measure's effective sample size and rises with its heterogeneity: stride 30 costs 43-198%, and B=1 < B=5 < B=10 on all five cells. Manuscript Section 5.3, Table 3.",
+   "script": "experiments/wf_mechanism.py",
+   "command": "python experiments/wf_mechanism.py --seeds 42,142,242 --blocks 1,5,10",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/coverage/wf_mechanism.json"
+   ],
+   "notes": "Subsumes the 'your simulator lacks jumps' objection: B=10 preserves the market's own fat tails AND clustering, and is the worst measure trained on anywhere."
+  },
+  {
+   "id": "E7e_generality",
+   "purpose": "External validity of the training-measure result. Re-runs the informative measures on a 95% OTM put, a 60-day ATM put, and a third market (DAX, ^GDAXI via yfinance, 5 bps), plus a Merton jump overlay on the best measure as a fifth intervention. Its 'base' setting reproduces the archived classical controls exactly, which validates the generalised window builder.",
+   "script": "experiments/wf_generality.py",
+   "command": "python experiments/wf_generality.py --setting otm --markets SPY,NIFTY && python experiments/wf_generality.py --setting base --markets DAX && python experiments/wf_generality.py --setting put60 --markets SPY",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/generality/wf_generality.json"
+   ],
+   "notes": "Predictions were registered in the script header before running: the measure ordering is preserved (confirmed on all cells) and jumps hurt the best measure (confirmed on 7 of 9)."
+  },
+  {
+   "id": "E8_rolling_retrain",
+   "purpose": "Recency-vs-support probe: refit the LSTM on a trailing 3y window ending at each deployment cell (SPY; GFC split at Lehman) \u2014 Section 5.3",
+   "script": "experiments/wf_rolling_retrain.py",
+   "command": "python experiments/wf_rolling_retrain.py --seeds 42,142,242 && python analysis/walk_forward_bootstrap.py --results results/retraining/wf_rolling_retrain.json --ref LSTM --models LSTM,LSTM_refit,BS --out results/retraining/wf_rolling_retrain_bootstrap.json",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/retraining/wf_rolling_retrain.json",
+    "results/retraining/wf_rolling_retrain_bootstrap.json"
+   ],
+   "notes": "The frozen arm is retrained fresh inside this run so the comparison is paired; do not mix its levels numerically with the 5-seed battery."
+  },
+  {
+   "id": "E9_dro_radius_sweep",
+   "purpose": "Wasserstein-radius sweep, calm-trained and STRESS-evaluated \u2014 Table 4, right block",
+   "script": "archive/jaws_research/experiments/ablation.py",
+   "command": "python archive/jaws_research/experiments/ablation.py",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/logs/173448_python.log"
+   ],
+   "notes": "Trained on a calm simulated measure and evaluated on a simulated COVID-stress measure, so the scale is not comparable to the in-distribution columns. The per-seed sweep values are parsed straight out of the log by analysis/verify_paper_numbers.py."
+  },
+  {
+   "id": "E10_dro_penalty_share",
+   "purpose": "OPTIONAL. Direct measurement of the Blanchet-Murthy dual penalty relative to the nominal loss. Informational only: the manuscript's inertness claim rests on E9 (the radius sweep), the adaptive-radius control (E11) and the in-distribution W-DRO-T row, all of which are archived.",
+   "script": "experiments/dro_penalty_share.py",
+   "command": "python experiments/dro_penalty_share.py",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/dro/dro_penalty_share.json"
+   ],
+   "runtime_note": "slow on MPS (the double backward through attention dominates); budget ~30 min/seed at --n-train 8000 --epochs1 5 --epochs2 5, and use CUDA if available"
+  },
+  {
+   "id": "E11_wdrot_adaptive",
+   "purpose": "Volatility-conditioned vs constant Wasserstein radius, paired \u2014 third inertness control, Section 5.4",
+   "script": "experiments/wf_variants_pilot.py",
+   "command": "python experiments/wf_variants_pilot.py --which wdrot --seeds 42,142,242 --markets SPY --out results/variants/wf_wdrot_results.json",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/variants/wf_wdrot_results.json"
+   ]
+  },
+  {
+   "id": "E12_cross_market_transfer",
+   "purpose": "Train on one market's calm window, deploy frozen on the other's crises at the destination friction \u2014 Section 5.5, Figure 3",
+   "script": "experiments/wf_cross_market.py",
+   "command": "python experiments/wf_cross_market.py --seeds 42,142,242 && python analysis/walk_forward_bootstrap.py --results results/transfer/wf_cross_market_results.json --ref LSTM --models LSTM,3SCH,RSE,WDROT --out results/transfer/wf_cross_market_bootstrap.json",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/transfer/wf_cross_market_results.json",
+    "results/transfer/wf_cross_market_bootstrap.json"
+   ]
+  },
+  {
+   "id": "E13_no_trade_band",
+   "purpose": "Whalley-Wilmott no-trade-band overlay applied at inference; turnover-CVaR frontier \u2014 Section 5.6",
+   "script": "experiments/wf_band_pilot.py",
+   "command": "python experiments/wf_band_pilot.py --seeds 42,142,242 --markets SPY,NIFTY && python analysis/walk_forward_bootstrap.py --results results/band/wf_band_results.json --ref RSE_K0.0 --models RSE_K0.0,RSE_K0.6,RSE_K1.0 --out results/band/wf_band_bootstrap.json",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/band/wf_band_results.json",
+    "results/band/wf_band_bootstrap.json"
+   ],
+   "finding": "K=0.6 cuts turnover 27-34% on SPY with dCVaR intervals containing zero; K=1.0 reaches 36-48% but degrades the calm cell by 4.4% (P=0.02). No CVaR help on high-friction NIFTY crises."
+  },
+  {
+   "id": "E14_rse_variants",
+   "purpose": "Research variants: friction-aware training and richer regime features (not claimed in the manuscript)",
+   "script": "experiments/wf_variants_pilot.py",
+   "command": "for k in 1 2 3; do python experiments/wf_variants_pilot.py --which rse --only RSE_base,RSE_fric --seeds 42,142,242 --markets SPY,NIFTY --fric-mult $k --out results/variants/wf_rse_fric_k$k.json; done; python experiments/wf_variants_pilot.py --which rse --only RSE_base,RSE_rich --seeds 42,142,242 --markets SPY,NIFTY --out results/variants/wf_rse_features.json",
+   "seeds": "42,142,242",
+   "outputs": [
+    "results/variants/wf_rse_fric_k*.json",
+    "results/variants/wf_rse_features.json"
+   ]
+  },
+  {
+   "id": "E15_paper_figures",
+   "purpose": "The manuscript's three figures",
+   "script": "analysis/plot_pub.py",
+   "command": "python analysis/plot_pub.py",
+   "seeds": "n/a (reads the result JSONs)",
+   "outputs": [
+    "paper/figures/fig1_frontier.pdf",
+    "paper/figures/fig2_tails.pdf",
+    "paper/figures/fig3_forest.pdf"
+   ]
+  },
+  {
+   "id": "T1_causality_test",
+   "purpose": "Regression test: no feature at decision time t may depend on a close after t",
+   "script": "tests/test_walkforward_causality.py",
+   "command": "python -m pytest tests/ -q",
+   "seeds": "n/a",
+   "outputs": [
+    "stdout: 8 passed"
+   ]
+  },
+  {
+   "id": "T2_number_verification",
+   "purpose": "Recompute every quantitative claim in the manuscript from the artefacts",
+   "script": "analysis/verify_paper_numbers.py",
+   "command": "python analysis/verify_paper_numbers.py",
+   "seeds": "n/a",
+   "outputs": [
+    "stdout: 174 passed, 0 failed"
+   ]
+  },
+  {
+   "id": "A2_ladder_bootstrap",
+   "purpose": "Paired block-bootstrap intervals for the training-measure ladder, so it meets the same standard as every other comparison in the paper.",
+   "script": "analysis/ladder_bootstrap.py",
+   "command": "python analysis/ladder_bootstrap.py --ref sim_hi0.30 && python analysis/ladder_bootstrap.py --ref calm_real",
+   "seeds": "n/a (reads stored per-window PnL)",
+   "outputs": [
+    "results/coverage/ladder_bootstrap_ref_sim_hi0.30.json",
+    "results/coverage/ladder_bootstrap_ref_calm_real.json"
+   ]
+  }
+ ],
+ "open_provenance": [
+  {
+   "item": "None.",
+   "status": "The RSE expert/regime-count ablation, whose intermediate configurations were never archived, was removed from the manuscript in favour of the coverage and sample-size ladders (E7b, E7c), which are archived in full. Every number in the paper is now regenerated by analysis/verify_paper_numbers.py (225 checks)."
+  }
+ ]
+}

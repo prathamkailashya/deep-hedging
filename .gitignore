@@ -1,8 +1,11 @@
 # =====================================================================
-# deep-hedging — the GitHub artifact is CODE + reproducibility only.
-# LaTeX, theses, PDFs, images, posters and heavy binaries are excluded.
-# Files already tracked must ALSO be removed with `git rm --cached`;
-# see README section "Preparing a clean push".
+# The published artifact is CODE + RESULT JSONS + reproducibility only.
+# LaTeX sources, theses, PDFs, images, posters, third-party reference
+# material and heavy binaries stay local.
+#
+# Anything already in the index must ALSO be removed with
+#   git rm -r --cached <path>
+# (see docs/PACKAGING.md, "Anonymity and redistribution").
 # =====================================================================
 
 # --- macOS / editor cruft ---
@@ -12,6 +15,7 @@
 *~
 .idea/
 .vscode/
+.claude/
 
 # --- Python ---
 __pycache__/
@@ -22,14 +26,11 @@ __pycache__/
 .venv/
 venv/
 
-# --- Manuscript / thesis / slides (kept locally, not on GitHub) ---
+# --- Manuscript sources (kept locally; not part of the code artifact) ---
 *.tex
 *.bib
 paper/
-deliverable/
-jaws_research/deliverables/
-combined_report*.tex
-supplementary_material.tex
+archive/manuscripts/
 
 # --- LaTeX build artefacts + scratch logs ---
 *.aux
@@ -45,8 +46,12 @@ supplementary_material.tex
 *.snm
 *.vrb
 *.log
+# ...but run logs ARE provenance (the DRO radius sweep is parsed out of one).
+# NB: gitignore has no trailing comments — a comment here would break the rule.
+!results/logs/
+!results/logs/*.log
 
-# --- Documents / images / posters (regenerated from code or the paper) ---
+# --- Documents / images (regenerated from code, or belong to the paper) ---
 *.pdf
 *.png
 *.jpg
@@ -55,12 +60,24 @@ supplementary_material.tex
 *.svg
 figures/
 **/figures/
-reports_png/
-reports/
-poster_figures/
+archive/figures_superseded/
 
-# --- Third-party reference material (not for redistribution) ---
-reference/
+# --- Identity / redistribution liabilities: never publish ---
+# NB: gitignore has NO trailing comments. A comment on a pattern line becomes
+# part of the pattern and silently matches nothing. Keep comments on own lines.
+#
+# third-party paper scans - not ours to redistribute:
+archive/reference/
+# earlier reports, one filename carrying an enrolment number and surname:
+archive/reports/
+# thesis-era deliverables carrying author name and affiliation:
+archive/deliverable/
+archive/reports_png/
+# legacy write-ups that name the author or the institution:
+archive/final_audit_experiments/AUDIT_SUMMARY.md
+archive/new_experiments/RESEARCH_REPORT.md
+archive/new_approaches/results/analysis/
+archive/new_approaches/paper/
 
 # --- Heavy experiment outputs (regenerate via scripts) ---
 *.pkl
@@ -74,12 +91,11 @@ reference/
 **/checkpoints/
 data/raw/
 data/processed/
-experiments/deep_hedging_full_*/
-final_audit_experiments/results/
-new_experiments/results/
+archive/legacy_experiments/deep_hedging_full_*/
+archive/final_audit_experiments/results/
+archive/new_experiments/results/
+results/_debug_*.json
 
-# NOTE: small result JSONs (walk_forward_ci_results.json, *_bootstrap.json,
-# *_validation_results.json, experiment_manifest.json, seeds.json) ARE
-# committed as the provenance for the paper's tables — no rule above
-# matches them.
-.claude/
+# NOTE: the small result JSONs under results/**/ ARE committed — they are the
+# provenance for every number in the manuscript, and
+# analysis/verify_paper_numbers.py recomputes the paper from them.
