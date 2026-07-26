@@ -415,7 +415,16 @@ def check_coverage_ladder() -> None:
     in_paper("figures present", "fig1_frontier.pdf", "fig4_coverage_curve.pdf")
     # the three architectures must be credited as contributions, and RSE's
     # in-distribution claim must match the benchmark
-    in_paper("architectures credited", "three new", "3SCH, W-DRO-T and RSE")
+    in_paper("architectures credited",
+             "three hedging", "3SCH, W-DRO-T and RSE",
+             "none of the three has been applied to deep hedging")
+    in_paper("novelty claim correctly scoped", "the novelty", "is the transfer")
+    in_paper("title", "Narrow Training Measures Generalise Better")
+    # the three architectures must be named as ours in the abstract itself
+    abstract = _tex().split("\\begin{abstract}")[-1].split("\\end{abstract}")[0]
+    named = [n for n in ("W-DRO-T", "3SCH", "RSE") if n in abstract]
+    (_PASS if len(named) == 3 and "new to deep hedging" in abstract else _FAIL).append(
+        f"abstract names all three architectures as new to deep hedging (found {named})")
     in_paper("RSE in-dist claim in text", "$3.109", "8.2")
     in_paper("RSE ranking correctly scoped", "five architectures")
     # Guard against superseded framing surviving anywhere in the manuscript.
@@ -425,7 +434,8 @@ def check_coverage_ladder() -> None:
              "jumps and volatility clustering would likely narrow",
              "bought with coverage and adaptivity",
              "training-support gap",
-             "More Samples, Not More Realism"]
+             "More Samples, Not More Realism",
+             "Evidence Against Broadening"]
     t = _tex()
     present = [x for x in stale if x in t]
     (_PASS if not present else _FAIL).append(
