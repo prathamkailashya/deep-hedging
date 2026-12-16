@@ -1,0 +1,54 @@
+{
+ "SPY": {
+  "real stride 1": {
+   "n_paths": 722,
+   "n_tail_paths": 37,
+   "distinct_tail_episodes": 4,
+   "ann_vol": 0.13047053916141885
+  },
+  "real stride 30": {
+   "n_paths": 25,
+   "n_tail_paths": 2,
+   "distinct_tail_episodes": 2,
+   "ann_vol": 0.12860035635657888
+  },
+  "iid bootstrap n=722": {
+   "n_paths": 722,
+   "n_tail_paths": 37,
+   "distinct_tail_episodes": 37,
+   "ann_vol": 0.12781229469371316
+  },
+  "Heston [0.15,0.30] n=722": {
+   "n_paths": 720,
+   "n_tail_paths": 36,
+   "distinct_tail_episodes": 36,
+   "ann_vol": 0.22749641787981378
+  }
+ },
+ "NIFTY": {
+  "real stride 1": {
+   "n_paths": 702,
+   "n_tail_paths": 36,
+   "distinct_tail_episodes": 3,
+   "ann_vol": 0.12188613130885602
+  },
+  "real stride 30": {
+   "n_paths": 24,
+   "n_tail_paths": 2,
+   "distinct_tail_episodes": 2,
+   "ann_vol": 0.12131947913614256
+  },
+  "iid bootstrap n=722": {
+   "n_paths": 722,
+   "n_tail_paths": 37,
+   "distinct_tail_episodes": 37,
+   "ann_vol": 0.12005416588729889
+  },
+  "Heston [0.15,0.30] n=722": {
+   "n_paths": 720,
+   "n_tail_paths": 36,
+   "distinct_tail_episodes": 36,
+   "ann_vol": 0.22749640309552627
+  }
+ }
+}

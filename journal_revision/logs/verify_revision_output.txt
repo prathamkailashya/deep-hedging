@@ -1,0 +1,47 @@
+[PASS] 1 regenerated factorial_summary.json identical
+[PASS] 1 regenerated rse_decomposition_summary.json identical
+[PASS] 1 regenerated heldout_summary.json identical
+[PASS] 1 regenerated dro_corrected_summary.json identical
+[PASS] 1 regenerated generality_matched_summary.json identical
+[PASS] 2 table tab_cmp_e1.tex up to date
+[PASS] 2 table tab_cmp_e2.tex up to date
+[PASS] 2 table tab_cmp_e2b.tex up to date
+[PASS] 2 table tab_cmp_e4.tex up to date
+[PASS] 2 table tab_dro.tex up to date
+[PASS] 2 table tab_gen_matched.tex up to date
+[PASS] 2 table tab_generality.tex up to date
+[PASS] 2 table tab_heldout.tex up to date
+[PASS] 2 table tab_measures.tex up to date
+[PASS] 2 table tab_pathcount.tex up to date
+[PASS] 2 table tab_retrain.tex up to date
+[PASS] 2 table tab_rse.tex up to date
+[PASS] 2 table tab_tailcomp.tex up to date
+[PASS] 3 held-out: star beats calm real 20/24
+[PASS] 3 held-out: star beats wide 23/24
+[PASS] 3 held-out: star beats control 19/24
+[PASS] 3 held-out: selection sigma*=0.30
+[PASS] 3 held-out: per-period star>wide 6/6, star>real 5/6
+[PASS] 3 E1 n722 vs n24: 74/75 seed-cell pairs
+[PASS] 3 E1 narrow vs wide n=40000: 25/25 pairs
+[PASS] 3 E2 iid vs real n=722: 21/25 pairs, 5/5 cells
+[PASS] 3 E2 real stride-1 at U=3000: 166-304%
+[PASS] 3 E2b real stride-1 at U=600: 26-85%
+[PASS] 3 tail diversity: SPY 37 windows / 4 episodes; NIFTY 36 / 3
+[PASS] 3 tail composition: [0.15,1.10] top-two share 92%
+[PASS] 3 RSE vs constant-weight within [-0.2, +2.7] pp
+[PASS] 3 E8: SPY GFC P*(L=30)=0.13, episodes 3/16
+[PASS] 3 E8: acute cells have 2 tail windows
+[PASS] 3 E11 put: support ordering 3/5 cells (reported as failing)
+[PASS] 3 E10: support ordering 5/5 cells
+[PASS] 4 E5 selection hash logged before held-out run
+[PASS] 5 registry has ['E1,', 'E2,', 'E2b,', 'E2c,', 'E4,'] for raw/measure_factorial
+[PASS] 5 registry has ['E6,'] for raw/rse_decomposition
+[PASS] 5 registry has ['E5,'] for raw/heldout
+[PASS] 5 registry has ['E9b,'] for raw/dro_corrected
+[PASS] 5 registry has ['E10,', 'E11,'] for raw/generality_matched
+[PASS] 6 manuscript compiles
+[PASS] 6 no undefined references or citations
+[PASS] 6 abstract <= 200 words (197)
+[PASS] 6 page count <= 35 (25)
+[PASS] 6 no 'pending' placeholders left in sections
+46 passed, 0 failed

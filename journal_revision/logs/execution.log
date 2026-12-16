@@ -1,0 +1,21 @@
+2026-12-16 14:11:34 START E1,E2 factorial (6 workers)
+2026-12-16 14:14:57 START E6/E7-local RSE decomposition (2 workers)
+2026-12-16 14:23:56 RESTART E1,E2 + E6 with OMP/OPENBLAS threads=1 (thread oversubscription: 18 threads/worker, ~15x slowdown); completed job files kept
+2026-12-16 14:38:58 queue reordered: E5 before E2b/E4 (E5 is confirmatory)
+2026-12-16 14:43:12 AUDIT A3: DRO penalty scale measured (ratio ~1/(B sqrt T)); E9b registered and queued after queue 1
+2026-12-16 15:46:10 START E5 (8 workers)
+2026-12-16 15:46:15 E5 selection frozen: sigma_max*=0.3 sha256=ad7814bfe41b658807f81aa77ee3668401e544fe3a06a9955539e84359050017
+2026-12-16 15:46:17 DONE E5; START E2b,E4 (8 workers)
+2026-12-16 15:57:47 E5 crashed (yfinance empty frame ^GDAXI, transient); queues stopped; E2b/E4 partial files kept
+2026-12-16 15:58:28 START E5 (8 workers; selection reused from frozen selection.json)
+2026-12-16 16:00:52 E2c registered (after E1/E2 dev results) and queued after queue3
+2026-12-16 16:19:49 E10/E11 registered and queued after queue4
+2026-12-16 16:36:27 DONE E5 (exit 0); START E2b,E4
+2026-12-16 17:16:32 DONE E2b,E4 (exit 0); START E9b
+2026-12-16 17:24:55 DONE E9b (exit 0)
+2026-12-16 17:25:20 START E2c (8 workers)
+2026-12-16 17:37:13 DONE E2c (exit 0)
+2026-12-16 17:37:43 START E10/E11 (8 workers)
+2026-12-16 17:50:58 DONE E10/E11 (exit 0)
+2026-12-16 18:27:43 START E13,E14 (8 workers)
+2026-12-16 18:56:52 DONE E13,E14 (exit 0); START E15
