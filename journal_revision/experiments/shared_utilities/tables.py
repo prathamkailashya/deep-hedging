@@ -319,10 +319,70 @@ Comparison & """ + HEAD + r""" & cells \\ \midrule
     write("tab_gen_matched", t)
 
 
+def tab_option_implied():
+    d = json.loads((PROC / "option_implied_summary.json").read_text())
+    d8 = json.loads((PROC / "option_implied_summary_ivscale0.8.json").read_text())
+    cells = ["SPY/covid_2020", "SPY/post_covid_2021", "SPY/gfc_2008", "NIFTY/covid_2020", "NIFTY/gfc_2008"]
+    rows = []
+    for arm, lab in [("ICAIF:LSTM", "calm real window, original runs"), ("matched:R1norm_n722", "calm real window, matched"),
+                     ("matched:H0.30_n40000", "Heston $[.15,.30]$, $n$=40k"), ("matched:H1.10_n40000", "Heston $[.15,1.1]$, $n$=40k")]:
+        for key, kl in [("zero_premium_vs_RV", "zero premium, RV control"), ("premium_vs_IV", "IV premium, IV control")]:
+            vals = []
+            for c in cells:
+                v = d["cells"].get(c, {}).get(arm, {}).get(key)
+                vals.append(fmt(v["rel_mean"]) if v else "--")
+            rows.append(f"{lab} & {kl} & " + " & ".join(vals) + r" \\")
+        rows.append(r"\addlinespace")
+    ctl = [fmt(100 * (d["controls"][c]["iv_control_cvar_with_premium"] / d["controls"][c]["rv_control_cvar_with_premium"] - 1)) for c in cells]
+    rows.append(r"IV control vs RV control & IV premium & " + " & ".join(ctl) + r" \\")
+    order = []
+    for k, lab in [("dev: Heston[.15,.30] n40k vs [.15,1.10] n40k", "$[.15,.30]$ beats $[.15,1.1]$"),
+                   ("dev: Heston n722 vs n24", "$n$=720 beats $n$=24"),
+                   ("dev: iid bootstrap vs real windows (n722)", "i.i.d.\\ bootstrap beats real windows"),
+                   ("dev: Heston n40k vs real windows", "Heston beats real windows"),
+                   ("heldout SPY/NIFTY: star vs calm real", "held-out: selected beats calm real"),
+                   ("heldout SPY/NIFTY: star vs wide", "held-out: selected beats wide")]:
+        order.append(f"{lab}: {d['orderings'][k]['cells_A_better']} ({d8['orderings'][k]['cells_A_better']})")
+    n_g = d["controls"]["NIFTY/gfc_2008"]["n_windows_with_iv"]
+    t = (r"""\begin{table}
+\tbl{Option-implied pricing (E12). Each written call is priced at market-implied volatility (VIX/VIX3M interpolated to the window's maturity for SPY; India VIX for NIFTY-50) and the control hedges with implied volatility. Entries: seed-mean CVaR$_{95}$ relative to the stated control (\%); last row: implied-volatility control relative to the realised-volatility control, both premium-inclusive. $^\dagger$Single-episode cell; NIFTY GFC restricted to the """ + str(n_g) + r""" windows with India VIX available (from 3 March 2008).}
+{\begin{tabular}{ll""" + "r" * 5 + r"""}\toprule
+Policy & P\&L and control & """ + HEAD + r""" \\ \midrule
+""" + "\n".join(rows) + r"""
+\bottomrule\end{tabular}}
+\tabnote{Orderings under implied-vol premium and implied-vol control (cells on which the first is better; in parentheses with implied volatility scaled by 0.8): """ + "; ".join(order) + r""". Source: \texttt{results/processed/option\_implied\_summary*.json}.}
+\label{tab:optimplied}
+\end{table}
+""")
+    write("tab_optimplied", t)
+
+
+def tab_put_support():
+    d = json.loads((PROC / "generality_matched_summary.json").read_text())
+    rows = []
+    for exp, arm, lab in [("E11", "H0.30_n40000", "0.30"), ("E15", "H0.45_n40000", "0.45"), ("E15", "H0.60_n40000", "0.60"),
+                          ("E15", "H0.80_n40000", "0.80"), ("E11", "H1.10_n40000", "1.10")]:
+        a = d[exp]["arms"][arm]
+        rows.append(f"$[0.15,{lab}]$ & " + " & ".join(fmt(a[c]["rel_mean"], a[c]["rel_sd"]) for c in CELLS) + r" \\")
+    t = (r"""\begin{table}
+\tbl{Volatility support for a 30-day 95\% out-of-the-money put (E11 and the exploratory E15; LSTM, matched procedure, $n=40{,}000$, three seeds). Entries: CVaR$_{95}$ relative to the put's classical control (\%), seed mean $\pm$ s.d. $^\dagger$Single-episode cell.}
+{\begin{tabular}{l""" + "r" * 5 + r"""}\toprule
+Support & """ + HEAD + r""" \\ \midrule
+""" + "\n".join(rows) + r"""
+\bottomrule\end{tabular}}
+\tabnote{E15 was registered after E11 had been seen and has no held-out test. Source: \texttt{results/processed/generality\_matched\_summary.json}.}
+\label{tab:putsupport}
+\end{table}
+""")
+    write("tab_putsupport", t)
+
+
 if __name__ == "__main__":
     tab_generality(); tab_retrain()
+    if (PROC / "option_implied_summary_ivscale0.8.json").exists():
+        tab_option_implied()
     if (PROC / "generality_matched_summary.json").exists():
-        tab_generality_matched()
+        tab_generality_matched(); tab_put_support()
     if (PROC / "dro_corrected_summary.json").exists():
         tab_dro()
     if (PROC / "tail_composition.json").exists():

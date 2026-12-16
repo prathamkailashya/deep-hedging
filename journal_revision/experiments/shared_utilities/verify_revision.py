@@ -50,8 +50,9 @@ def main():
     subprocess.run([py, str(HERE / "analyze.py"), "heldout"], check=True, capture_output=True)
     subprocess.run([py, str(HERE / "analyze.py"), "dro"], check=True, capture_output=True)
     subprocess.run([py, str(HERE / "analyze.py"), "generality"], check=True, capture_output=True)
+    subprocess.run([py, str(HERE / "analyze.py"), "e14"], check=True, capture_output=True)
     for f in ["factorial_summary.json", "rse_decomposition_summary.json", "heldout_summary.json",
-              "dro_corrected_summary.json", "generality_matched_summary.json"]:
+              "dro_corrected_summary.json", "generality_matched_summary.json", "effective_pathcount.json"]:
         a, b = json.loads((snap / f).read_text()), json.loads((PROC / f).read_text())
         check(f"1 regenerated {f} identical", a == b)
     # 2. tables up to date
@@ -109,6 +110,26 @@ def main():
           g["E11"]["comparisons"]["H0.30_n40000 vs H1.10_n40000"]["_cells_A_better"] == "3/5"
           and "failing the registered criterion" in sec("06_heldout"))
     check("3 E10: support ordering 5/5 cells", g["E10"]["comparisons"]["H0.30_n40000 vs H1.10_n40000"]["_cells_A_better"] == "5/5")
+    ep = json.loads((PROC / "effective_pathcount.json").read_text())
+    ns = sorted(round(ep[k]["n_star"]) for k in ["SPY/covid_2020", "SPY/gfc_2008", "NIFTY/covid_2020", "NIFTY/gfc_2008"])
+    check("3 E14: n* on crisis cells = 42, 54, 72, 121", ns == [42, 54, 72, 121] and re.search(r"n\^\*=42\$, 54, 72 and 121", sec("05_measures")))
+    for tag in ["E13 iid bootstrap vs real, deployment friction", "E13 Heston vs real, deployment friction",
+                "E13 narrow vs wide, deployment friction"]:
+        check(f"3 {tag}: 5/5 cells", c[tag]["_cells_A_better"] == "5/5")
+    oi = json.loads((PROC / "option_implied_summary.json").read_text())
+    oi8 = json.loads((PROC / "option_implied_summary_ivscale0.8.json").read_text())
+    for k in [k for k in oi["orderings"] if k.startswith("dev")]:
+        check(f"3 E12 {k}: 5/5 at IV and 0.8 IV", oi["orderings"][k]["cells_A_better"] == "5/5" and oi8["orderings"][k]["cells_A_better"] == "5/5")
+    check("3 E12 held-out: 6/8 and 7/8", oi["orderings"]["heldout SPY/NIFTY: star vs calm real"]["cells_A_better"] == "6/8"
+          and oi["orderings"]["heldout SPY/NIFTY: star vs wide"]["cells_A_better"] == "7/8")
+    best = [oi["cells"][k]["matched:H0.30_n40000"]["premium_vs_IV"]["rel_mean"] for k in ["SPY/covid_2020", "SPY/gfc_2008", "NIFTY/covid_2020", "NIFTY/gfc_2008"]]
+    check("3 E12 best policy vs IV control on crisis cells within +6..+16%", round(min(best)) == 6 and round(max(best)) == 16)
+    crisis4 = ["SPY/covid_2020", "SPY/gfc_2008", "NIFTY/covid_2020", "NIFTY/gfc_2008"]
+    e15 = g["E15"]["arms"]; w110 = g["E11"]["arms"]["H1.10_n40000"]
+    vals = [e15[a][k]["rel_mean"] for a in ["H0.45_n40000", "H0.60_n40000"] for k in crisis4]
+    check("3 E15 put: 0.45/0.60 below control by 8-24% on crisis cells, 1.10 worse",
+          round(max(vals)) == -8 and round(min(vals)) == -24 and
+          all(w110[k]["rel_mean"] > max(e15["H0.45_n40000"][k]["rel_mean"], e15["H0.60_n40000"][k]["rel_mean"]) for k in crisis4))
     # 4. selection hash
     sel = REV / "results" / "raw" / "heldout" / "selection.json"
     h = hashlib.sha256(sel.read_bytes()).hexdigest()
@@ -116,8 +137,8 @@ def main():
     check("4 E5 selection hash logged before held-out run", f"sha256={h}" in log)
     # 5. registry coverage
     reg = (REV / "experiments" / "experiment_registry.csv").read_text()
-    need = {"measure_factorial": ["E1,", "E2,", "E2b,", "E2c,", "E4,"], "rse_decomposition": ["E6,"],
-            "heldout": ["E5,"], "dro_corrected": ["E9b,"], "generality_matched": ["E10,", "E11,"]}
+    need = {"measure_factorial": ["E1,", "E2,", "E2b,", "E2c,", "E4,", "E13,", "E14,"], "rse_decomposition": ["E6,"],
+            "heldout": ["E5,"], "dro_corrected": ["E9b,"], "generality_matched": ["E10,", "E11,", "E15,"]}
     for d, ids in need.items():
         if (REV / "results" / "raw" / d).exists():
             check(f"5 registry has {ids} for raw/{d}", all(("\n" + i) in reg for i in ids))

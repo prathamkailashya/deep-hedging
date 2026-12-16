@@ -159,6 +159,9 @@ def analyze_factorial():
     comp("B1_n40000", "B10_n40000", "E2 iid vs block(10) bootstrap, n=40000")
     comp("B1_n40000", "B1_n722", "E2 iid bootstrap n40000 vs n722")
     comp("R1norm_n722", "R1raw_n722", "E2 real normalised vs real raw units")
+    comp("B1_n722_tcdep", "R1norm_n722_tcdep", "E13 iid bootstrap vs real, deployment friction")
+    comp("H0.30_n40000_tcdep", "R1norm_n722_tcdep", "E13 Heston vs real, deployment friction")
+    comp("H0.30_n40000_tcdep", "H1.10_n40000_tcdep", "E13 narrow vs wide, deployment friction")
     comp("R1norm_n722", "R30norm_n24", "E2 real stride-1 vs stride-30")
     comp("B1_n24", "R30norm_n24", "E2 iid bootstrap vs real stride-30, n=24")
     comp("H0.30_n24", "R30norm_n24", "E2 Heston(0.30) vs real stride-30, n=24")
@@ -239,6 +242,28 @@ def analyze_rse():
             comps[f"{a} vs {b}"] = {f"{mk}/{c}": paired(rows[a], Bd, mk, c, nwin[(mk, c)]) for (mk, c) in DEV_CELLS}
     out = {"arms": summ, "comparisons": comps, "gate": gates}
     (PROC / "rse_decomposition_summary.json").write_text(json.dumps(out, indent=1))
+    return out
+
+
+def analyze_effective_pathcount():
+    """E14: path count n* of an i.i.d. bootstrap of the calm returns whose
+    out-of-period CVaR equals that of the overlapping real-window policy
+    (log-linear interpolation of seed-mean relative CVaR on the n grid)."""
+    F = load_factorial()
+    ns = [24, 48, 96, 192, 384, 722, 40000]
+    out = {}
+    for (mk, c) in DEV_CELLS:
+        b = bs_metrics(mk, c)["cvar_95"]
+        real = summarise_arm(F["R1norm_n722"], mk, c, b)["rel_mean"]
+        curve = [summarise_arm(F[f"B1_n{n}"], mk, c, b)["rel_mean"] for n in ns]
+        nstar = None
+        for i in range(len(ns) - 1):
+            if curve[i] >= real >= curve[i + 1]:
+                x0, x1 = np.log(ns[i]), np.log(ns[i + 1])
+                nstar = float(np.exp(x0 + (real - curve[i]) * (x1 - x0) / (curve[i + 1] - curve[i])))
+                break
+        out[f"{mk}/{c}"] = {"real_rel": real, "bootstrap_curve": dict(zip(map(str, ns), curve)), "n_star": nstar}
+    (PROC / "effective_pathcount.json").write_text(json.dumps(out, indent=1))
     return out
 
 
@@ -368,6 +393,8 @@ def analyze_generality():
                                    "rel_sd": float(np.std(rel)), "n_seeds": len(rel)}
         for A_, B_ in [("B1_n722", "R1norm_n722"), ("H0.30_n722", "R1norm_n722"), ("H0.30_n722", "H0.30_n24"),
                        ("H0.30_n40000", "H1.10_n40000"), ("H0.30_n40000", "H0.30_n722")]:
+            if A_ not in arms or B_ not in arms:
+                continue          # E15 has only the support-sweep arms
             cmp = {}
             for k in arms[A_]:
                 a_, b_ = arms[A_][k], arms[B_][k]
@@ -390,6 +417,8 @@ if __name__ == "__main__":
         analyze_generality()
     if what in ("dro", "all") and (RAW / "dro_corrected").exists():
         analyze_dro()
+    if what in ("e14", "all"):
+        analyze_effective_pathcount()
     if what in ("heldout", "all") and (RAW / "heldout" / "selection.json").exists():
         analyze_heldout()
     if what in ("factorial", "all"):

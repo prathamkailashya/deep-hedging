@@ -18,11 +18,13 @@ Author actions before submission: `submission/submission_checklist.md` (⚠️ i
 | Question | Answer (evidence) |
 |---|---|
 | Does calm-real training fail out of regime? | Yes on both GFC cells (+50–62% vs the recalibrating delta, all seeds of two run sets), but the gap comes from 1–2 extreme episodes per cell; COVID cells are single episodes (E8) |
-| Why is a calm real window a poor CVaR training measure? | Its 722 overlapping windows have 3–4 distinct tail episodes and train like ~24 independent paths; more training makes it worse (E2, E2b) |
+| Why is a calm real window a poor CVaR training measure? | Its 722 overlapping windows have 3–4 distinct tail episodes and are worth only n* = 42–121 independent paths; more training makes it worse (E2, E2b, E14) |
 | Does path count matter? | Strongly up to ~10³ independent paths, little beyond except as protection against over-training (E1, E2b) |
 | Narrow vs wide volatility support? | For ATM calls, [0.15,0.30] beats [0.15,1.10] on every development cell, under 5 alternative Heston parameterisations, at 3 budgets, for a second architecture, and out of sample (23/24 held-out period cells). **Not** for a 95% OTM put (3/5 cells) (E1, E4, E5, E10, E11) |
 | Mechanism | CVaR draws its tail from the most volatile mixture component (92% from σ ≥ 0.96 for [0.15,1.10]); Proposition 1 |
 | RSE regime gating | Does not use regime information — claim withdrawn (E6) |
+| Traded-option information | Premium at exchange implied vol (VIX/VIX3M, India VIX) + implied-vol control: orderings unchanged; best learned policy 6–16% worse than the IV control on crisis cells (E12) |
+| Training friction | Orderings unchanged when trained at deployment friction (E13) |
 | Wasserstein penalty | ICAIF "inert" result was a 1/(B√T) scaling bug; a correctly scaled penalty helps on 5/5 cells but leaves calm-real policies 3–4× the control on GFC (A3, E9b) |
 
 ## Directory guide

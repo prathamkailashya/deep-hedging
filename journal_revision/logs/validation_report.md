@@ -17,7 +17,7 @@ Verification commands actually executed (outputs in `logs/`):
 |---|---|---|
 | A calm-trained hedger carries 50–62% more CVaR95 than the recalibrating delta on both GFC cells | Two independent run sets (original GPU/MPS artefacts; deterministic CPU rerun), worse on 10/10 seeds per cell; NIFTY GFC window-level P*(L=30)=0.02 | **Supported**, with the stated caveat that SPY GFC is not supported at L=30 and the gap is concentrated in 1–2 extreme episodes per cell |
 | COVID cells are single-episode case studies whose sign depends on the seed | m_n = 2 tail windows; per-seed range −3% to +66% (SPY) | **Supported**; no inferential claim rests on them |
-| Overlapping calm windows ≈ a few dozen independent paths for out-of-period tail risk | E2: real stride-1 (722), stride-30 (24), bootstrap n=24 and Heston n=24 all in +170…+420% on crisis cells; bootstrap-24 vs stride-30 indistinguishable (2/5 cells) | **Supported** as a quantitative description; the "≈24" calibration is approximate (stride-1 is better than the n=24 arms on 2021 and NIFTY COVID) |
+| Overlapping calm windows are worth only 40–120 independent paths for out-of-period tail risk | E14 calibration on an i.i.d.-bootstrap grid: n* = 42, 54, 72, 121 (crisis cells), 176 (2021); the earlier "≈24" reading of a coarse grid was too low and has been corrected | **Supported** (interpolated on a 7-point grid; 5 seeds) |
 | Independence between paths, not path realism, is what overlapping windows lack | E2: bootstrap (B=1 and B=10) of the same returns beats overlapping windows at n=722 on 5/5 cells (21–22/25 pairs) | **Supported** |
 | More training on overlapping windows worsens out-of-period tail risk | E2b: +26–85% (U=600) → +166–304% (3,000) → +269–360% (7,800) | **Supported** (3 seeds at the alternative budgets) |
 | Path count matters up to ~10³, then mostly reproducibility / protection against over-training | E1 (5 seeds × 3 supports) and E2b | **Supported**; the threshold "~10³" is read off a grid {24, 96, 722, 3000, 40000} and is approximate |
@@ -28,6 +28,8 @@ Verification commands actually executed (outputs in `logs/`):
 | RSE gate uses no regime information | E6: gated vs constant-weight mixture of the same experts within −0.2…+2.7 points on every cell; weights range ≤ 0.14 | **Supported**; ICAIF claim withdrawn |
 | A correctly scaled W1 penalty helps but does not repair the measure | E9b (3 seeds): −8…−136 points on 5/5 cells; GFC still 3–4× control | **Supported** at the tested radii; larger radii untested (stated) |
 | Volatility level explains about half the Heston–bootstrap gap | E2c (exploratory; registered after E1/E2 had been seen) | **Exploratory**, labelled as such |
+| Orderings hold at deployment friction | E13: 5/5 cells for all three orderings | **Supported** |
+| Orderings hold with market-implied premium and an implied-vol control | E12: 5/5 dev cells (also at 0.8×IV); held-out SPY/NIFTY 6/8 and 7/8 | **Supported**; best learned policy is 6–16% worse than the IV control on crisis cells — stated |
 | Orderings hold for a second architecture | E10 (feedforward hedger): all registered orderings on 5/5 cells | **Supported** (3 seeds) |
 | Orderings hold for a second payoff | E11 (95% OTM put): source/path-count orderings 4–5/5; **support ordering 3/5 — registered criterion failed** | **Support claim restricted to ATM calls**; reported as a negative result in §7.2, abstract, introduction, discussion and conclusion |
 
@@ -91,17 +93,19 @@ from Yahoo Finance (adjusted).
   data DOI, ICAIF status in the cover letter.
 
 ## 6. Submission audit
-`experiments/shared_utilities/verify_revision.py` (final run, 2026-12-16
-17:55): **46 passed, 0 failed** (`logs/verify_revision_output.txt`):
-processed summaries regenerate bit-identically from the raw runs (5 files);
-all 13 generated tables are up to date; 17 in-text numerical claims agree
-with the results; the frozen E5 selection file matches the hash logged before the
-held-out run; every raw-result directory maps to registered experiments; the
-manuscript compiles with no undefined references or citations; abstract 197
-words (limit 200); 25 pages (limit 35); no placeholder left in the sections.
-A first version of the page-count check passed vacuously (it counted 0 pages
-because the PDF uses compressed object streams); it was replaced by a pypdf
-count before the final run.
+`experiments/shared_utilities/verify_revision.py` (final run, 2026-12-16,
+after E12–E15): **60 passed, 0 failed** (`logs/verify_revision_output.txt`):
+6 processed summaries regenerate bit-identically from the raw runs (a
+first run after adding E13/E14 failed this check because the stored summary
+predated those runs; regenerating and re-running passed, confirming
+determinism); all 15 generated tables are up to date; 28 in-text numerical
+claims agree with the results; the frozen E5 selection file matches the hash
+logged before the held-out run; every raw-result directory maps to registered
+experiments (5 checks); the manuscript compiles with no undefined references
+or citations; abstract 196 words (limit 200); 27 pages (limit 35); no
+placeholder left in the sections. An earlier version of the page-count check
+passed vacuously (0 pages read from a compressed PDF) and was replaced by a
+pypdf count.
 
 Other build facts: main text ≈ 9,700 words (≈ 11,500 including tables and
 references; enter in the submission form). The `rQUF2e` class (2014) emits an
@@ -124,13 +128,12 @@ claim depends on a single-episode cell. Every table is generated from stored
 per-run results and every number checked by script.
 
 **What a demanding referee could still raise.**
-1. No traded options (the main external-validity limitation).
+1. No historical traded option prices (not publicly available); partially addressed with exchange implied-volatility indices (E12), which carry no smile or spreads and exist only for SPY and NIFTY.
 2. The support result does not extend to an OTM put (now stated); a reader
    may ask for a payoff-dependent rule.
-3. The "≈ 24 independent paths" calibration of overlapping windows is read off
-   a coarse grid.
+3. The effective path count n* is interpolated on a 7-point grid.
 4. Two development markets; held-out cells share calendar periods.
-5. Training friction fixed at 10 bp; no friction-matched training.
+5. Costs proportional only (training friction itself is no longer a limitation: E13).
 6. The mechanism (tail composition) is measured and motivated by a stylised
    proposition, not manipulated directly.
 7. W-DRO-T at matched budget was not run (GPU); nothing depends on it.
